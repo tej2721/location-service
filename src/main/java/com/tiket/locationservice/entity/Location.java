@@ -2,11 +2,20 @@ package com.tiket.locationservice.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import java.math.BigDecimal;
 
 @Builder
 @Entity
-@Table(name = "locations")
+@Table(
+        name = "locations",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_location_address_city",
+                        columnNames = {"address", "city"}
+                )
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor

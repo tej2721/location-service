@@ -3,10 +3,13 @@ package com.tiket.locationservice.service;
 import com.tiket.locationservice.dto.LocationRequest;
 import com.tiket.locationservice.dto.LocationResponse;
 import com.tiket.locationservice.entity.Location;
+import com.tiket.locationservice.exception.DuplicateLocationException;
 import com.tiket.locationservice.repository.LocationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -14,6 +17,11 @@ public class LocationServiceImpl implements LocationService {
 
     @Autowired
     private LocationRepository locationRepository;
+
+
+    // =========================================================
+    // GET ALL LOCATIONS
+    // =========================================================
 
     @Override
     public List<LocationResponse> getAllLocations() {
@@ -23,61 +31,250 @@ public class LocationServiceImpl implements LocationService {
                 .map(this::mapToResponse)
                 .toList();
     }
+
+
+    // =========================================================
+    // CREATE LOCATIONS - BULK
+    // =========================================================
+
     @Override
     public List<LocationResponse> createLocations(
             List<LocationRequest> locationRequests) {
 
-        List<Location> locations = locationRequests.stream()
-                .map(locationRequest -> Location.builder()
-                        .address(locationRequest.getAddress())
-                        .city(locationRequest.getCity())
-                        .latitude(locationRequest.getLatitude())
-                        .longitude(locationRequest.getLongitude())
-                        .build())
-                .toList();
+        List<Location> locations =
+                new ArrayList<>();
 
-        List<Location> savedLocations =
-                locationRepository.saveAll(locations);
+        for (LocationRequest locationRequest :
+                locationRequests) {
 
-        return savedLocations.stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
-    @Override
-    public LocationResponse createLocation(LocationRequest locationRequest) {
+            String address =
+                    locationRequest
+                            .getAddress()
+                            .trim();
 
-        Location location = Location.builder()
-                .address(locationRequest.getAddress())
-                .city(locationRequest.getCity())
-                .latitude(locationRequest.getLatitude())
-                .longitude(locationRequest.getLongitude())
-                .build();
+            String city =
+                    locationRequest
+                            .getCity()
+                            .trim();
 
-        Location savedLocation = locationRepository.save(location);
+            // =================================================
+            // CHECK EXISTING DATABASE LOCATION
+            // =================================================
 
-        return mapToResponse(savedLocation);
-    }
-    @Override
-    public LocationResponse getLocationById(Long locationId) {
+            boolean alreadyExists =
+                    locationRepository
+                            .findByAddressIgnoreCaseAndCityIgnoreCase(
+                                    address,
+                                    city
+                            )
+                            .isPresent();
 
-        Location location = locationRepository.findById(locationId)
-                .orElseThrow(() ->
-                        new RuntimeException("Location not found with id: " + locationId)
+            if (alreadyExists) {
+
+                throw new DuplicateLocationException(
+                        "Location already present: "
+                                + address
+                                + ", "
+                                + city
                 );
+            }
+
+            // =================================================
+            // CHECK DUPLICATE INSIDE SAME BULK REQUEST
+            // =================================================
+
+            boolean alreadyInRequest =
+                    locations.stream()
+                            .anyMatch(location ->
+                                    location.getAddress()
+                                            .equalsIgnoreCase(address)
+                                            &&
+                                            location.getCity()
+                                                    .equalsIgnoreCase(city)
+                            );
+
+            if (alreadyInRequest) {
+
+                throw new DuplicateLocationException(
+                        "Duplicate location in request: "
+                                + address
+                                + ", "
+                                + city
+                );
+            }
+
+            // =================================================
+            // CREATE LOCATION
+            // =================================================
+
+            Location location =
+                    Location.builder()
+                            .address(address)
+                            .city(city)
+                            .latitude(
+                                    locationRequest.getLatitude()
+                            )
+                            .longitude(
+                                    locationRequest.getLongitude()
+                            )
+                            .build();
+
+            locations.add(location);
+        }
+
+        // =====================================================
+        // SAVE ALL
+        // =====================================================
+
+        try {
+
+            List<Location> savedLocations =
+                    locationRepository.saveAll(locations);
+
+            return savedLocations.stream()
+                    .map(this::mapToResponse)
+                    .toList();
+
+        } catch (DataIntegrityViolationException exception) {
+
+            throw new DuplicateLocationException(
+                    "Duplicate location already present."
+            );
+        }
+    }
+
+
+    // =========================================================
+    // CREATE SINGLE LOCATION
+    // =========================================================
+
+    @Override
+    public LocationResponse createLocation(
+            LocationRequest locationRequest) {
+
+        String address =
+                locationRequest
+                        .getAddress()
+                        .trim();
+
+        String city =
+                locationRequest
+                        .getCity()
+                        .trim();
+
+        // =====================================================
+        // CHECK DUPLICATE
+        // =====================================================
+
+        boolean alreadyExists =
+                locationRepository
+                        .findByAddressIgnoreCaseAndCityIgnoreCase(
+                                address,
+                                city
+                        )
+                        .isPresent();
+
+        if (alreadyExists) {
+
+            throw new DuplicateLocationException(
+                    "Location already present: "
+                            + address
+                            + ", "
+                            + city
+            );
+        }
+
+        // =====================================================
+        // CREATE LOCATION
+        // =====================================================
+
+        Location location =
+                Location.builder()
+                        .address(address)
+                        .city(city)
+                        .latitude(
+                                locationRequest.getLatitude()
+                        )
+                        .longitude(
+                                locationRequest.getLongitude()
+                        )
+                        .build();
+
+        // =====================================================
+        // SAVE LOCATION
+        // =====================================================
+
+        try {
+
+            Location savedLocation =
+                    locationRepository.save(location);
+
+            return mapToResponse(savedLocation);
+
+        } catch (DataIntegrityViolationException exception) {
+
+            throw new DuplicateLocationException(
+                    "Location already present: "
+                            + address
+                            + ", "
+                            + city
+            );
+        }
+    }
+
+
+    // =========================================================
+    // GET LOCATION BY ID
+    // =========================================================
+
+    @Override
+    public LocationResponse getLocationById(
+            Long locationId) {
+
+        Location location =
+                locationRepository
+                        .findById(locationId)
+                        .orElseThrow(
+                                () ->
+                                        new RuntimeException(
+                                                "Location not found with id: "
+                                                        + locationId
+                                        )
+                        );
 
         return mapToResponse(location);
     }
 
 
-    private LocationResponse mapToResponse(Location location) {
+    // =========================================================
+    // MAP ENTITY TO RESPONSE
+    // =========================================================
 
-        LocationResponse response = new LocationResponse();
+    private LocationResponse mapToResponse(
+            Location location) {
 
-        response.setLocationId(location.getLocationId());
-        response.setAddress(location.getAddress());
-        response.setCity(location.getCity());
-        response.setLatitude(location.getLatitude());
-        response.setLongitude(location.getLongitude());
+        LocationResponse response =
+                new LocationResponse();
+
+        response.setLocationId(
+                location.getLocationId()
+        );
+
+        response.setAddress(
+                location.getAddress()
+        );
+
+        response.setCity(
+                location.getCity()
+        );
+
+        response.setLatitude(
+                location.getLatitude()
+        );
+
+        response.setLongitude(
+                location.getLongitude()
+        );
 
         return response;
     }

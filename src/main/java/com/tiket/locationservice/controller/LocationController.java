@@ -18,36 +18,65 @@ public class LocationController {
     @Autowired
     private LocationService locationService;
 
+
+    // =========================================================
+    // CREATE LOCATION
+    // =========================================================
+
     @PostMapping
     public ResponseEntity<LocationResponse> createLocation(
             @Valid @RequestBody LocationRequest locationRequest) {
 
         LocationResponse response =
-                locationService.createLocation(locationRequest);
+                locationService.createLocation(
+                        locationRequest
+                );
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
     }
+
+
+    // =========================================================
+    // CREATE LOCATIONS - BULK
+    // =========================================================
+
     @PostMapping("/bulk")
     public ResponseEntity<List<LocationResponse>> createLocations(
             @Valid @RequestBody List<LocationRequest> locationRequests) {
 
         List<LocationResponse> responses =
-                locationService.createLocations(locationRequests);
+                locationService.createLocations(
+                        locationRequests
+                );
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(responses);
     }
+
+
+    // =========================================================
+    // GET LOCATION BY ID
+    // =========================================================
+
     @GetMapping("/{locationId}")
     public ResponseEntity<LocationResponse> getLocationById(
             @PathVariable Long locationId) {
 
         LocationResponse response =
-                locationService.getLocationById(locationId);
+                locationService.getLocationById(
+                        locationId
+                );
+
         return ResponseEntity.ok(response);
     }
+
+
+    // =========================================================
+    // GET ALL LOCATIONS
+    // =========================================================
 
     @GetMapping
     public ResponseEntity<List<LocationResponse>> getAllLocations() {

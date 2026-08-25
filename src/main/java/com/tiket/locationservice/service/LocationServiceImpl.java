@@ -4,6 +4,7 @@ import com.tiket.locationservice.dto.LocationRequest;
 import com.tiket.locationservice.dto.LocationResponse;
 import com.tiket.locationservice.entity.Location;
 import com.tiket.locationservice.exception.DuplicateLocationException;
+import com.tiket.locationservice.exception.LocationNotFoundException;
 import com.tiket.locationservice.repository.LocationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,10 +27,19 @@ public class LocationServiceImpl implements LocationService {
     @Override
     public List<LocationResponse> getAllLocations() {
 
-        return locationRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+        try {
+
+            return locationRepository.findAll()
+                    .stream()
+                    .map(this::mapToResponse)
+                    .toList();
+
+        } catch (Exception exception) {
+
+            throw new RuntimeException(
+                    "Unable to retrieve locations."
+            );
+        }
     }
 
 
@@ -41,11 +51,68 @@ public class LocationServiceImpl implements LocationService {
     public List<LocationResponse> createLocations(
             List<LocationRequest> locationRequests) {
 
+        if (locationRequests == null
+                || locationRequests.isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "Location request list cannot be empty."
+            );
+        }
+
         List<Location> locations =
                 new ArrayList<>();
 
         for (LocationRequest locationRequest :
                 locationRequests) {
+
+            if (locationRequest == null) {
+
+                throw new IllegalArgumentException(
+                        "Location request cannot be null."
+                );
+            }
+
+            // =================================================
+            // VALIDATE ADDRESS
+            // =================================================
+
+            if (locationRequest.getAddress() == null
+                    || locationRequest.getAddress().isBlank()) {
+
+                throw new IllegalArgumentException(
+                        "Address is required."
+                );
+            }
+
+            // =================================================
+            // VALIDATE CITY
+            // =================================================
+
+            if (locationRequest.getCity() == null
+                    || locationRequest.getCity().isBlank()) {
+
+                throw new IllegalArgumentException(
+                        "City is required."
+                );
+            }
+
+            // =================================================
+            // VALIDATE COORDINATES
+            // =================================================
+
+            if (locationRequest.getLatitude() == null) {
+
+                throw new IllegalArgumentException(
+                        "Latitude is required."
+                );
+            }
+
+            if (locationRequest.getLongitude() == null) {
+
+                throw new IllegalArgumentException(
+                        "Longitude is required."
+                );
+            }
 
             String address =
                     locationRequest
@@ -129,7 +196,9 @@ public class LocationServiceImpl implements LocationService {
         try {
 
             List<Location> savedLocations =
-                    locationRepository.saveAll(locations);
+                    locationRepository.saveAll(
+                            locations
+                    );
 
             return savedLocations.stream()
                     .map(this::mapToResponse)
@@ -138,7 +207,7 @@ public class LocationServiceImpl implements LocationService {
         } catch (DataIntegrityViolationException exception) {
 
             throw new DuplicateLocationException(
-                    "Duplicate location already present."
+                    "One or more locations are already present."
             );
         }
     }
@@ -151,6 +220,59 @@ public class LocationServiceImpl implements LocationService {
     @Override
     public LocationResponse createLocation(
             LocationRequest locationRequest) {
+
+        if (locationRequest == null) {
+
+            throw new IllegalArgumentException(
+                    "Location request cannot be null."
+            );
+        }
+
+        // =====================================================
+        // VALIDATE ADDRESS
+        // =====================================================
+
+        if (locationRequest.getAddress() == null
+                || locationRequest.getAddress().isBlank()) {
+
+            throw new IllegalArgumentException(
+                    "Address is required."
+            );
+        }
+
+        // =====================================================
+        // VALIDATE CITY
+        // =====================================================
+
+        if (locationRequest.getCity() == null
+                || locationRequest.getCity().isBlank()) {
+
+            throw new IllegalArgumentException(
+                    "City is required."
+            );
+        }
+
+        // =====================================================
+        // VALIDATE LATITUDE
+        // =====================================================
+
+        if (locationRequest.getLatitude() == null) {
+
+            throw new IllegalArgumentException(
+                    "Latitude is required."
+            );
+        }
+
+        // =====================================================
+        // VALIDATE LONGITUDE
+        // =====================================================
+
+        if (locationRequest.getLongitude() == null) {
+
+            throw new IllegalArgumentException(
+                    "Longitude is required."
+            );
+        }
 
         String address =
                 locationRequest
@@ -207,9 +329,13 @@ public class LocationServiceImpl implements LocationService {
         try {
 
             Location savedLocation =
-                    locationRepository.save(location);
+                    locationRepository.save(
+                            location
+                    );
 
-            return mapToResponse(savedLocation);
+            return mapToResponse(
+                    savedLocation
+            );
 
         } catch (DataIntegrityViolationException exception) {
 
@@ -231,18 +357,28 @@ public class LocationServiceImpl implements LocationService {
     public LocationResponse getLocationById(
             Long locationId) {
 
+        if (locationId == null
+                || locationId <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Location ID must be greater than zero."
+            );
+        }
+
         Location location =
                 locationRepository
                         .findById(locationId)
                         .orElseThrow(
                                 () ->
-                                        new RuntimeException(
+                                        new LocationNotFoundException(
                                                 "Location not found with id: "
                                                         + locationId
                                         )
                         );
 
-        return mapToResponse(location);
+        return mapToResponse(
+                location
+        );
     }
 
 

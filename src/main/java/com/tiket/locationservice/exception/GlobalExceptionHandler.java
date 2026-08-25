@@ -1,7 +1,9 @@
 package com.tiket.locationservice.exception;
 
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -12,6 +14,7 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+
     // =========================================================
     // DUPLICATE LOCATION
     // =========================================================
@@ -20,32 +23,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleDuplicateLocation(
             DuplicateLocationException exception) {
 
-        Map<String, Object> response =
-                new LinkedHashMap<>();
-
-        response.put(
-                "timestamp",
-                LocalDateTime.now()
-        );
-
-        response.put(
-                "status",
-                HttpStatus.CONFLICT.value()
-        );
-
-        response.put(
-                "error",
-                "Conflict"
-        );
-
-        response.put(
-                "message",
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "Conflict",
                 exception.getMessage()
         );
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(response);
     }
 
 
@@ -53,9 +35,25 @@ public class GlobalExceptionHandler {
     // LOCATION NOT FOUND
     // =========================================================
 
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntimeException(
-            RuntimeException exception) {
+    @ExceptionHandler(LocationNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleLocationNotFound(
+            LocationNotFoundException exception) {
+
+        return buildResponse(
+                HttpStatus.NOT_FOUND,
+                "Not Found",
+                exception.getMessage()
+        );
+    }
+
+
+    // =========================================================
+    // VALIDATION ERROR
+    // =========================================================
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidationException(
+            MethodArgumentNotValidException exception) {
 
         Map<String, Object> response =
                 new LinkedHashMap<>();
@@ -72,16 +70,114 @@ public class GlobalExceptionHandler {
 
         response.put(
                 "error",
-                "Bad Request"
+                "Validation Failed"
         );
+
+        Map<String, String> validationErrors =
+                new LinkedHashMap<>();
+
+        exception.getBindingResult()
+                .getFieldErrors()
+                .forEach(error ->
+                        validationErrors.put(
+                                error.getField(),
+                                error.getDefaultMessage()
+                        )
+                );
 
         response.put(
                 "message",
-                exception.getMessage()
+                validationErrors
         );
 
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+
+    // =========================================================
+    // CONSTRAINT VIOLATION
+    // =========================================================
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleConstraintViolation(
+            ConstraintViolationException exception) {
+
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                exception.getMessage()
+        );
+    }
+
+
+    // =========================================================
+    // ILLEGAL ARGUMENT
+    // =========================================================
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalArgument(
+            IllegalArgumentException exception) {
+
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                exception.getMessage()
+        );
+    }
+
+
+    // =========================================================
+    // UNEXPECTED EXCEPTION
+    // =========================================================
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleException(
+            Exception exception) {
+
+        return buildResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Internal Server Error",
+                "An unexpected error occurred."
+        );
+    }
+
+
+    // =========================================================
+    // COMMON RESPONSE
+    // =========================================================
+
+    private ResponseEntity<Map<String, Object>> buildResponse(
+            HttpStatus status,
+            String error,
+            String message) {
+
+        Map<String, Object> response =
+                new LinkedHashMap<>();
+
+        response.put(
+                "timestamp",
+                LocalDateTime.now()
+        );
+
+        response.put(
+                "status",
+                status.value()
+        );
+
+        response.put(
+                "error",
+                error
+        );
+
+        response.put(
+                "message",
+                message
+        );
+
+        return ResponseEntity
+                .status(status)
                 .body(response);
     }
 }
